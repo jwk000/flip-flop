@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flip Flop 打印翻书工具</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <h1>Flip Flop</h1>
+        <p>A4 分格、视频抽帧、灰度打印页生成</p>
+      </div>
+      <div class="status-pill" id="statusText">等待输入</div>
+    </header>
+
+    <main class="workspace">
+      <section class="panel controls" aria-label="参数设置">
+        <div class="section-title">
+          <span>1</span>
+          <h2>A4 分格</h2>
+        </div>
+
+        <div class="form-grid">
+          <label>
+            <span>每张 A4 分成 n 份</span>
+            <input id="partsInput" type="number" min="1" max="128" step="1" value="16" />
+          </label>
+          <label>
+            <span>打印 DPI</span>
+            <input id="dpiInput" type="number" min="72" max="600" step="1" value="300" />
+          </label>
+          <label>
+            <span>方向</span>
+            <select id="orientationInput">
+              <option value="portrait">竖向 A4</option>
+              <option value="landscape">横向 A4</option>
+            </select>
+          </label>
+          <label>
+            <span>格间距 mm</span>
+            <input id="gapInput" type="number" min="0" max="10" step="0.5" value="2" />
+          </label>
+        </div>
+
+        <label class="check-row">
+          <input id="autoRotateInput" type="checkbox" checked />
+          <span>根据截图区域比例自动旋转空白 A4</span>
+        </label>
+
+        <dl class="metric-list" id="metricsList"></dl>
+        <p class="notice" id="foldNotice"></p>
+
+        <div class="section-title">
+          <span>2</span>
+          <h2>视频片段与截图区域</h2>
+        </div>
+
+        <label class="file-input">
+          <input id="videoInput" type="file" accept="video/*" />
+          <span>选择本地视频</span>
+        </label>
+
+        <div class="video-shell">
+          <video id="video" playsinline muted controls></video>
+          <canvas id="cropOverlay"></canvas>
+        </div>
+
+        <div class="timeline">
+          <input id="timeSlider" type="range" min="0" max="0" step="0.01" value="0" />
+          <div class="time-row">
+            <label>
+              <span>开始秒</span>
+              <input id="startInput" type="number" min="0" step="0.01" value="0" />
+            </label>
+            <label>
+              <span>结束秒</span>
+              <input id="endInput" type="number" min="0" step="0.01" value="0" />
+            </label>
+            <label>
+              <span>输出帧率 fps</span>
+              <input id="fpsInput" type="number" min="1" max="60" step="1" value="8" />
+            </label>
+          </div>
+        </div>
+
+        <div class="form-grid crop-grid">
+          <label>
+            <span>区域比例 Sw</span>
+            <input id="ratioWInput" type="number" min="1" step="1" value="4" />
+          </label>
+          <label>
+            <span>区域比例 Sh</span>
+            <input id="ratioHInput" type="number" min="1" step="1" value="3" />
+          </label>
+          <label>
+            <span>区域 X %</span>
+            <input id="cropXInput" type="number" min="0" max="100" step="0.1" value="10" />
+          </label>
+          <label>
+            <span>区域 Y %</span>
+            <input id="cropYInput" type="number" min="0" max="100" step="0.1" value="10" />
+          </label>
+          <label>
+            <span>区域宽 %</span>
+            <input id="cropWInput" type="number" min="1" max="100" step="0.1" value="80" />
+          </label>
+        </div>
+
+        <div class="action-row">
+          <button id="extractButton" type="button">抽取图片序列</button>
+          <button id="generateButton" type="button" class="secondary">生成灰度打印页</button>
+        </div>
+
+        <div class="action-row">
+          <button id="downloadAllButton" type="button" class="secondary">导出打印页 ZIP</button>
+          <button id="clearButton" type="button" class="ghost">清空</button>
+        </div>
+      </section>
+
+      <section class="preview-stack" aria-label="预览">
+        <section class="panel">
+          <div class="section-title">
+            <span>3</span>
+            <h2>空白 A4 与单格尺寸预览</h2>
+          </div>
+          <div class="paper-preview-wrap">
+            <canvas id="paperPreview"></canvas>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="section-title">
+            <span>4</span>
+            <h2>图片序列</h2>
+          </div>
+          <div class="animation-preview">
+            <canvas id="animationPreview"></canvas>
+            <div class="animation-controls">
+              <button id="previewPlayButton" type="button" class="secondary">播放预览</button>
+              <button id="downloadGifButton" type="button" class="secondary">下载 GIF</button>
+              <label>
+                <span>播放速度 fps</span>
+                <input id="previewFpsInput" type="number" min="1" max="60" step="1" value="8" />
+              </label>
+              <span id="previewFrameText">0 / 0</span>
+            </div>
+          </div>
+          <div class="thumb-strip" id="frameStrip"></div>
+        </section>
+
+        <section class="panel">
+          <div class="section-title">
+            <span>5</span>
+            <h2>灰度打印页</h2>
+          </div>
+          <div class="page-grid" id="pageGrid"></div>
+        </section>
+      </section>
+    </main>
+
+    <template id="pageTemplate">
+      <article class="page-card">
+        <canvas></canvas>
+        <div class="page-card-footer">
+          <span></span>
+          <button type="button">下载 PNG</button>
+        </div>
+      </article>
+    </template>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
